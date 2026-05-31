@@ -1,0 +1,27 @@
+# =============================================================================
+# MCP Server — SQL CRUD (Gouvernorats / GIS Tunisie)
+# Transport : SSE (HTTP) — exposed on port 8001
+# =============================================================================
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install only the dependencies needed for this server
+RUN pip install --no-cache-dir \
+    "mcp[cli]" \
+    sqlalchemy \
+    pymysql \
+    python-dotenv
+
+# Copy only this server's file
+COPY mcp_server/mcp_server_crud_sql.py .
+
+# Environment defaults (overridden by docker-compose)
+ENV DATABASE_URL=mysql+pymysql://root:root@mysql:3306/gis_tunisie
+ENV MCP_TRANSPORT=sse
+ENV MCP_HOST=0.0.0.0
+ENV MCP_PORT=8001
+
+EXPOSE 8001
+
+CMD ["python", "mcp_server_crud_sql.py"]

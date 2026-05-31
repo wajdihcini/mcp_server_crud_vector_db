@@ -1,0 +1,108 @@
+# =============================================================================
+# Docker Compose — Full Agentic IA Project
+# =============================================================================
+# Services:
+#   mysql             → MySQL 8.0 (gis_tunisie database)
+#   qdrant            → Qdrant vector database
+#   mcp-crud-sql      → MCP server: SQL CRUD tools  (SSE on :8001)
+#   mcp-qdrant-search → MCP server: semantic search  (SSE on :8002)
+#
+# MCP Client connection URLs:
+#   http://localhost:8001/sse   → CRUD SQL tools
+#   http://localhost:8002/sse   → Qdrant semantic search tools
+# =============================================================================
+
+services:
+
+  # ── MySQL ──────────────────────────────────────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: mysql_gis_tunisie
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: gis_tunisie
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql_init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - mcp_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ── Qdrant ─────────────────────────────────────────────────────────────────
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: qdrant_db
+    restart: unless-stopped
+    ports:
+      - "6333:6333"   # REST API
+      - "6334:6334"   # gRPC
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - mcp_network
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/6333'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  # ── MCP Server: SQL CRUD ───────────────────────────────────────────────────
+  mcp-crud-sql:
+    build:
+      context: .
+      dockerfile: mcp_server/Dockerfile.crud_sql
+    container_name: mcp_crud_sql
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+    environment:
+      DATABASE_URL: mysql+pymysql://root:root@mysql:3306/gis_tunisie
+      MCP_TRANSPORT: sse
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "8001"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - mcp_network
+
+  # ── MCP Server: Qdrant Semantic Search ─────────────────────────────────────
+  mcp-qdrant-search:
+    build:
+      context: .
+      dockerfile: mcp_server/Dockerfile.qdrant_search
+    container_name: mcp_qdrant_search
+    restart: unless-stopped
+    ports:
+      - "8002:8002"
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      EMBED_MODEL: nomic-embed-text
+      VECTOR_SIZE: "768"
+      OLLAMA_URL: http://host.docker.internal:11434
+      MCP_TRANSPORT: sse
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "8002"
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    networks:
+      - mcp_network
+
+# =============================================================================
+volumes:
+  mysql_data:
+  qdrant_data:
+
+networks:
+  mcp_network:
+    driver: bridge

@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+env/
+venv/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Environment files (injected via docker-compose)
+.env
+
+# Git
+.git/
+.gitignore
+
+# Docs / misc
+*.md
+DOCUMENTATION.md
+README.md

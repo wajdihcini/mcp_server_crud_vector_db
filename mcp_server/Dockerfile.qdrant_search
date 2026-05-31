@@ -1,0 +1,33 @@
+# =============================================================================
+# MCP Server — Qdrant Semantic Search
+# Embedding: nomic-embed-text via Ollama HTTP API (768 dims, cosine)
+# Transport : SSE (HTTP) — exposed on port 8002
+# =============================================================================
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install Python dependencies (no fastembed — embeddings come from Ollama)
+RUN pip install --no-cache-dir \
+    "mcp[cli]" \
+    qdrant-client \
+    httpx \
+    python-dotenv
+
+# Copy server file
+COPY mcp_server/qdrant_mcp_server.py .
+
+# Environment defaults (overridden by docker-compose)
+# NOTE: OLLAMA_URL points to host machine when running inside Docker Desktop
+ENV QDRANT_URL=http://qdrant:6333
+ENV QDRANT_API_KEY=""
+ENV OLLAMA_URL=http://host.docker.internal:11434
+ENV EMBED_MODEL=nomic-embed-text
+ENV VECTOR_SIZE=768
+ENV MCP_TRANSPORT=sse
+ENV MCP_HOST=0.0.0.0
+ENV MCP_PORT=8002
+
+EXPOSE 8002
+
+CMD ["python", "qdrant_mcp_server.py"]
